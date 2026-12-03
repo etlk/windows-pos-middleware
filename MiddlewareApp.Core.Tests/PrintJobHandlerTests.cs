@@ -256,13 +256,27 @@ public class PrintJobHandlerTests
     }
 
     [Fact]
-    public void DepartmentJob_FallingBackToUsbTerminal_IsRejected()
+    public void DepartmentJob_FallingBackToUsbTerminal_PrintsOnTheTerminalPrinter()
     {
+        // One USB printer for receipts and KOT: department has no printer of its own.
         var configs = Configs(UsbPrinter("EPSON TM-T82"), new[] { (4, (PrintConfig?)null) });
         var raw = """{"command":"PRINT_KOT","department_id":4,"html":"<p>x</p>"}""";
         var result = PrintJobHandler.Evaluate(raw, configs);
-        Assert.False(result.ShouldPrint);
-        Assert.Equal("Department printers must use LAN — USB is cashier-only", result.Message);
+        Assert.True(result.ShouldPrint);
+        Assert.Equal("EPSON TM-T82", result.Printer!.UsbDeviceName);
+        Assert.False(result.OpenCashbox); // KOT never kicks the drawer
+    }
+
+    [Fact]
+    public void DepartmentJob_WithOwnUsbPrinter_UsesIt()
+    {
+        var configs = Configs(
+            Printer("10.0.0.5", 9100),
+            new[] { (4, (PrintConfig?)UsbPrinter("XP-236B")) });
+        var raw = """{"command":"PRINT_KOT","department_id":4,"html":"<p>x</p>"}""";
+        var result = PrintJobHandler.Evaluate(raw, configs);
+        Assert.True(result.ShouldPrint);
+        Assert.Equal("XP-236B", result.Printer!.UsbDeviceName);
     }
 
     [Fact]
