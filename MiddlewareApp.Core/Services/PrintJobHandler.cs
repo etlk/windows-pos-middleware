@@ -66,7 +66,8 @@ public static class PrintJobHandler
         if (string.IsNullOrWhiteSpace(html))
             return JobEvaluation.Skip("Print job has empty HTML");
 
-        // 4. Printer resolution: department's LAN config, else fall back to the terminal's.
+        // 4. Printer resolution: the department's own printer (LAN or Windows/USB queue), else fall back
+        //    to the terminal's. One USB printer can therefore serve both receipts and KOT.
         var departmentId = GetInt(job, "department_id");
         PrintConfig? printer = null;
         if (departmentId.HasValue)
@@ -77,10 +78,6 @@ public static class PrintJobHandler
         printer ??= ConfiguredPrinter(configs.Device);
         if (printer == null)
             return JobEvaluation.Skip("No printer configured. Set IP for terminal/department in middleware first.");
-
-        // Department / KOT jobs must not use USB cashier (Android parity).
-        if (departmentId.HasValue && PrintConfigHelpers.IsUsb(printer))
-            return JobEvaluation.Skip("Department printers must use LAN — USB is cashier-only");
 
         return JobEvaluation.Print(printer, html, ShouldOpenCashbox(command));
     }
